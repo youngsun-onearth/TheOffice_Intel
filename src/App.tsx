@@ -104,7 +104,7 @@ import { positionLabel } from "../electron/positions";
 import ReasoningSelect from "./ReasoningSelect";
 import { resolveReasoning } from "../electron/reasoning";
 import {VentureCabinet, VentureRun, VentureSetup} from './VentureMeeting';
-import {isActiveVenture, VENTURE_HQ, VENTURE_NAME} from '../electron/venture-types';
+import {isActiveVenture, VENTURE_NAME} from '../electron/venture-types';
 
 const busy = (m: Member) =>
   !!m.externalSession || !!m.ventureMeetingId || !!m.journey || !["idle", "error"].includes(m.status);
@@ -836,9 +836,6 @@ export default function App() {
           <div className="sidebar-spacer" />
           {activeVenture && <button className="nav-item" onClick={()=>setVentureRunId(activeVenture.id)}>
             <Sparkles size={16}/>{VENTURE_NAME} 진행 보기
-          </button>}
-          {!headquarters && <button className="nav-item" onClick={()=>setVentureCabinet({})}>
-            <BriefcaseBusiness size={16}/>{VENTURE_HQ} 캐비닛
           </button>}
           <WeeklyCapital
             usage={snapshot?.usage}

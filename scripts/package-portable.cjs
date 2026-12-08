@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
@@ -117,20 +118,29 @@ function main() {
   const name = "Pixel Office " + pkg.version;
   const appName = target === "darwin-x64" ? name + ".app" : name;
   const zipName = name + " " + settings.output + ".zip";
-  const destination = path.join(output, appName);
-  const zipDestination = path.join(output, zipName);
-  if (fs.existsSync(destination) || fs.existsSync(zipDestination)) throw new Error("같은 버전의 번들이 이미 있습니다: " + output);
-  const stage = fs.mkdtempSync(path.join(output, ".staging-"));
+  const mac = target === "darwin-x64";
+  // File Provider may attach Finder metadata during extraction on a synced Desktop.
+  // Sign and archive the app in the local temporary directory before moving it there.
+  const stage = fs.mkdtempSync(mac ? path.join(os.tmpdir(), "pixel-office-") : path.join(output, ".staging-"));
   try {
     const archive = runtimeZip(target, settings, stage);
-    const mac = target === "darwin-x64";
     const app = mac ? macApp(archive, stage, name) : windowsApp(archive, stage, name);
     const zip = path.join(stage, zipName);
     if (mac) command("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
     else if (process.platform === "win32") command("tar.exe", ["-a", "-cf", zip, "-C", stage, appName]);
     else execFileSync("zip", ["-q", "-r", zip, appName], { cwd: stage, stdio: "inherit" });
-    fs.renameSync(app, destination);
-    fs.renameSync(zip, zipDestination);
+    const previousBuild = [appName, zipName].some(file => fs.existsSync(path.join(output, file)));
+    const releaseDir = previousBuild ? fs.mkdtempSync(path.join(output, `build-${pkg.version}-`)) : output;
+    const destination = path.join(releaseDir, appName);
+    const zipDestination = path.join(releaseDir, zipName);
+    if (mac) {
+      // mv also supports release directories on a different volume from the temp directory.
+      command("/bin/mv", [app, destination]);
+      command("/bin/mv", [zip, zipDestination]);
+    } else {
+      fs.renameSync(app, destination);
+      fs.renameSync(zip, zipDestination);
+    }
     console.log(destination);
     console.log(zipDestination);
   } finally {
